@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# PyInstaller / Inno Setup 산출물
+build/
+dist/
+output/
+*.spec
+
+# 로컬 실행 중 생기는 사용자 데이터 — 절대 올리지 않습니다
+projects.json
+scheduler_history.json
+logs/
+.universal_scheduler.lock
+*.log
+*.tmp
+*.backup*
+
+# OS
+.DS_Store
+Thumbs.db
