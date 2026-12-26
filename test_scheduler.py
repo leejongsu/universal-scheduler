@@ -526,7 +526,48 @@ class TestCommandAndRunner(TempDirMixin, unittest.TestCase):
         self.assertEqual(kw["creationflags"], getattr(subprocess, "CREATE_NO_WINDOW", 0))
         self.assertEqual(kw["stdout"], subprocess.PIPE)
         self.assertEqual(kw["stderr"], subprocess.STDOUT)
-        self.assertTrue(kw["text"])
+        # 출력은 바이트로 받아 decode_output_line 로 읽습니다(UTF-8 우선, 아니면 시스템 글자표).
+        self.assertNotIn("text", kw)
+        self.assertNotIn("encoding", kw)
+        self.assertNotIn("env", kw)                 # .bat 단계는 환경변수를 건드리지 않음
+
+    def test_popen_wait_py_step_uses_utf8_output_env(self):
+        calls = []
+
+        class FakeProc:
+            pid = 9
+            stdout = None
+            def poll(self): return 0
+
+        def fake_popen(cmd, **kw):
+            calls.append((cmd, kw))
+            return FakeProc()
+
+        step = us.Step(path=r"C:\x\main.py")
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("PYTHONIOENCODING", None)
+            us._popen_step(fake_popen, step, Path("C:/x"), capture=True,
+                           platform_name="nt", python_exe="PY")
+        _, kw = calls[-1]
+        self.assertEqual(kw["env"]["PYTHONIOENCODING"], "utf-8")
+        self.assertNotIn("text", kw)
+        # 이미 사용자가 정해 둔 값은 존중합니다
+        with mock.patch.dict(os.environ, {"PYTHONIOENCODING": "cp949"}):
+            us._popen_step(fake_popen, step, Path("C:/x"), capture=True,
+                           platform_name="nt", python_exe="PY")
+        _, kw = calls[-1]
+        self.assertEqual(kw["env"]["PYTHONIOENCODING"], "cp949")
+
+    def test_decode_output_line_utf8_and_fallback(self):
+        self.assertEqual(us.decode_output_line("안녕\r\n".encode("utf-8")), "안녕\r\n")
+        self.assertEqual(us.decode_output_line(b"ascii only\n"), "ascii only\n")
+        # UTF-8 이 아닌 한국 Windows 글자표(cp949) 바이트는 대체 글자표로 읽습니다
+        cp949 = "한글 테스트\n".encode("cp949")
+        self.assertEqual(us.decode_output_line(cp949, fallback_encoding="cp949"), "한글 테스트\n")
+        # 어떤 글자표로도 못 읽는 바이트는 깨짐 표시로 안전하게
+        self.assertEqual(us.decode_output_line(b"ok \xff\xfe\n", fallback_encoding="ascii"), "ok \ufffd\ufffd\n")
+        # 이미 글자면 그대로
+        self.assertEqual(us.decode_output_line("그대로\n"), "그대로\n")
 
     def test_popen_flags_posix_spawn_uses_devnull(self):
         calls = []

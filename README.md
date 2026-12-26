@@ -53,7 +53,7 @@ PC가 켜져 있는 동안, **프로젝트마다 정해 둔 요일·날짜·시�
 | `projects.json` | (처음 실행 때 자동 생성) 프로젝트·예약·실행 단계·자동 종료·로그 폴더 설정 |
 | `scheduler_history.json` | (처음 실행 때 자동 생성) 마지막 실행 결과, 중복 실행 방지 기록, 추적 중인 PID, 종료 기록 |
 | `logs/` | (처음 실행 때 자동 생성) 날짜별 실행 로그 `scheduler_YYYY-MM-DD.log` |
-| `test_scheduler.py` | 자동 테스트 (95개) — `python test_scheduler.py -v` |
+| `test_scheduler.py` | 자동 테스트 (97개) — `python test_scheduler.py -v` |
 | `README.md` | 이 안내서 |
 
 > **압축 파일 안에서 바로 실행하지 마시고, 먼저 바탕화면 같은 곳에 압축을 풀어 주세요.**  
@@ -448,7 +448,7 @@ python test_scheduler.py -v
 python -m unittest test_scheduler -v
 ```
 
-- 총 **95개** 테스트가 있습니다. (리눅스·맥에서도 tkinter 없이 실행 가능)
+- 총 **97개** 테스트가 있습니다. (리눅스·맥·Windows에서도 tkinter 없이 실행 가능)
 - 다루는 범위:
   - 시간·날짜·숫자 입력 해석 (`09:30`, `2026.12.25`, `-1` 거부 등)
   - 프로젝트·단계 모델, 기본 예시 프로젝트 (`예시 프로젝트 (수정해서 사용)`, 꺼짐)
@@ -458,6 +458,7 @@ python -m unittest test_scheduler -v
   - 같은 분 중복 실행 방지, 재시작 후에도 유지(`scheduler_history.json`), 지난 날짜 기록 정리
   - 실행 명령 만들기 (`.bat`/`.cmd`/`.py`/`.ps1`/`.exe`, Windows·POSIX)
   - Windows `spawn`(새 콘솔 창)·`wait`(출력 수집) 실행 옵션
+  - `wait` 출력은 바이트로 받아 UTF-8 을 먼저 시도하고 아니면 시스템 글자표로 읽습니다(`decode_output_line`). `.py` 단계는 `PYTHONIOENCODING=utf-8`(사용자가 정한 값이 없을 때만)로 실행해서, Windows 영문 글자표 PC 에서도 한글 출력이 깨지거나 오류로 죽지 않습니다
   - 실제 작은 파이썬 스크립트를 돌려 검증: `wait` 성공·출력 수집·0이 아닌 종료 코드·제한 시간 초과 종료 / `spawn` 즉시 반환 후 실제 실행 / 대기 카운트다운·중간 취소 / `spawn → 대기 → wait` 순서 / 작업 폴더 자동·지정 해석 / 없는 파일·작업 폴더 오류
   - 백그라운드 실행기(`ProjectRunner`)의 로그·완료 이벤트, 중복 시작 차단
   - Windows 시작프로그램 등록 도우미 (PowerShell 바로가기 스크립트, `.bat` 대체 등록, 해제) — Linux 에서 PowerShell 실행을 가짜 함수로 바꿔 검증

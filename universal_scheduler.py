@@ -37,6 +37,7 @@ import contextlib
 import copy
 import errno
 import json
+import locale
 import os
 import queue
 import re
@@ -1513,6 +1514,24 @@ def _terminate_proc(proc, timeout: float = 3.0) -> None:
             proc.wait(timeout=2.0)
 
 
+def decode_output_line(raw, fallback_encoding: str | None = None) -> str:
+    """자식 프로세스가 보낸 한 줄(바이트)을 글자로 바꿉니다.
+
+    UTF-8 을 먼저 시도하고, UTF-8 이 아니면 이 PC 의 기본 글자표(한국 Windows 는 cp949)로 읽습니다.
+    (같은 파일에서 만든 .py 단계는 UTF-8 로 출력하도록 맞춰 두어서, Windows 의 영문 글자표
+     PC 에서도 한글이 깨지거나 출력 오류로 죽지 않습니다)
+    """
+    if isinstance(raw, (bytes, bytearray)):
+        data = bytes(raw)
+        try:
+            return data.decode("utf-8")
+        except UnicodeDecodeError:
+            pass
+        enc = fallback_encoding or locale.getpreferredencoding(False) or "utf-8"
+        return data.decode(enc, errors="replace")
+    return str(raw)
+
+
 def _popen_step(popen, step: Step, workdir: Path, capture: bool,
                 platform_name: str | None, python_exe: str | None):
     """단계 실행 프로세스를 띄웁니다.
@@ -1523,11 +1542,18 @@ def _popen_step(popen, step: Step, workdir: Path, capture: bool,
     cmd = build_command(step, platform_name, python_exe)
     plat = platform_name or ("nt" if os.name == "nt" else "posix")
     kwargs: dict = {"cwd": str(workdir)}
+    if capture:
+        # 출력은 바이트로 받아 decode_output_line 로 읽습니다(UTF-8 우선, 아니면 시스템 글자표).
+        # .py 단계는 출력을 UTF-8 로 쓰게 맞춥니다 — 리눅스·맥과 같고, Windows 영문 글자표에서도 한글이 안전합니다.
+        if Path(clean_path(step.path)).suffix.lower() == ".py":
+            env = os.environ.copy()
+            env.setdefault("PYTHONIOENCODING", "utf-8")
+            kwargs["env"] = env
     if plat == "nt":
         if capture:
             kwargs.update(
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT, text=True, errors="replace", bufsize=1,
+                stderr=subprocess.STDOUT,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
         else:
@@ -1537,7 +1563,7 @@ def _popen_step(popen, step: Step, workdir: Path, capture: bool,
         if capture:
             kwargs.update(
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT, text=True, errors="replace", bufsize=1,
+                stderr=subprocess.STDOUT,
             )
         else:
             kwargs.update(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
@@ -1564,7 +1590,7 @@ def _run_wait_step(popen, step: Step, workdir: Path, emit, cancel_event,
         def _pump():
             try:
                 for line in proc.stdout:
-                    text = str(line).rstrip("\r\n")
+                    text = decode_output_line(line).rstrip("\r\n")
                     if text:
                         emit("    | " + text)
             except Exception:

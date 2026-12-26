@@ -7,7 +7,7 @@
 - `main` 브랜치에 push 하거나, Actions 탭에서 **Build Windows installer** → *Run workflow* 를 누릅니다.
 - 워크플로 파일: `.github/workflows/build-windows.yml`
 - 하는 일
-  1. `python test_scheduler.py` — 단위 테스트(95개)가 모두 통과해야 다음으로 넘어갑니다.
+  1. `python test_scheduler.py` — 단위 테스트(97개)가 모두 통과해야 다음으로 넘어갑니다.
   2. `pyinstaller --noconfirm --clean --onedir --windowed --name UniversalScheduler --icon installer\app.ico universal_scheduler.py`
      → `dist\UniversalScheduler\UniversalScheduler.exe` (+ `_internal\`, 파이썬 내장)
   3. 고정 실행 확인: exe 를 실제로 띄워 `projects.json` 이 **exe 옆 폴더**에 생기는지 봅니다(frozen 경로 확인). 테스트로 생긴 설정 파일은 지우고 패키징합니다.
